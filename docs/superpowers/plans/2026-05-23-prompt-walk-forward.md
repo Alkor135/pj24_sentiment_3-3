@@ -1,45 +1,45 @@
-# Prompt Walk-Forward Implementation Plan
+# План реализации Prompt Walk-Forward
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Для агентных исполнителей:** ОБЯЗАТЕЛЬНЫЙ ПОДНАВЫК: используйте `superpowers:subagent-driven-development` (рекомендуется) или `superpowers:executing-plans`, чтобы выполнять план по задачам. Шаги используют чекбоксы (`- [ ]`) для отслеживания.
 
-**Goal:** Построить новый компактный проект для sentiment-экспериментов с активным `prompt_template`, `prompt_id`, диапазоном `-3..3`, артефактами в `results/<ticker>/<model>/<prompt_id>/` и отдельным широким HTML-отчётом для каждой модели.
+**Цель:** Построить новый компактный проект для sentiment-экспериментов с активным `prompt_template`, `prompt_id`, диапазоном `-3..3`, артефактами в `results/<ticker>/<model>/<prompt_id>/` и отдельным широким HTML-отчётом для каждой модели.
 
-**Architecture:** Корневой `settings.yaml` управляет тикерами, моделями, активным промптом, путями и walk-forward параметрами. Общий пакет `sentiment_lab` заменяет копии модельных скриптов: `config.py` читает настройки, `sentiment_analysis.py` создаёт `sentiment_scores.pkl`, `walk_forward_core.py` считает WF, `walk_forward_run.py` пишет сделки и summary, `report.py` строит модельные HTML и сводный Excel.
+**Архитектура:** Корневой `settings.yaml` управляет тикерами, моделями, активным промптом, путями и walk-forward параметрами. Общий пакет `sentiment_lab` заменяет копии модельных скриптов: `config.py` читает настройки, `sentiment_analysis.py` создаёт `sentiment_scores.pkl`, `walk_forward_core.py` считает WF, `walk_forward_run.py` пишет сделки и summary, `report.py` строит модельные HTML и сводный Excel.
 
-**Tech Stack:** Python 3, pandas, PyYAML, requests, tiktoken, tqdm, typer, openpyxl, plotly, pytest.
+**Стек:** Python 3, pandas, PyYAML, requests, tiktoken, tqdm, typer, openpyxl, plotly, pytest.
 
 ---
 
-## File Structure
+## Структура файлов
 
-- Create: `settings.yaml` — единый конфиг проекта с активным `prompt_id` и `prompt_template`.
-- Create: `sentiment_lab/__init__.py` — пакетная метка.
-- Create: `sentiment_lab/config.py` — загрузка YAML, валидация `prompt_id`, выбор тикеров/моделей, построение путей.
-- Create: `sentiment_lab/sentiment_analysis.py` — общий Ollama sentiment runner, строгий парсинг `-3..3`, `prompt_hash`, защита от смешивания экспериментов.
-- Create: `sentiment_lab/walk_forward_core.py` — чистая WF-логика с параметризуемым диапазоном sentiment.
-- Create: `sentiment_lab/walk_forward_run.py` — CLI для массового WF-запуска и записи `trades.*`, `summary.json`, `results/_summary/<prompt_id>/summary.*`.
-- Create: `sentiment_lab/report.py` — CLI для модельных HTML, сводного Excel и открытия HTML в Chrome.
-- Create: `tests/test_config.py` — тесты конфига и путей.
-- Create: `tests/test_sentiment_analysis.py` — тесты парсинга, hash, защиты PKL и маленького scoring workflow.
-- Create: `tests/test_walk_forward_core.py` — тесты WF-ядра.
-- Create: `tests/test_walk_forward_run.py` — тесты записи результатов в `results/<ticker>/<model>/<prompt_id>/`.
-- Create: `tests/test_report.py` — тесты HTML title/h1, KPI, открытия вкладок.
-- Modify: `requirements.txt` — добавить `pytest` и `typer`, если их нет.
-- Modify: `.gitignore` — добавить generated artifacts проекта.
-- Modify: `README.md` — коротко описать запуск sentiment, WF и report.
+- Создать: `settings.yaml` — единый конфиг проекта с активным `prompt_id` и `prompt_template`.
+- Создать: `sentiment_lab/__init__.py` — пакетная метка.
+- Создать: `sentiment_lab/config.py` — загрузка YAML, валидация `prompt_id`, выбор тикеров/моделей, построение путей.
+- Создать: `sentiment_lab/sentiment_analysis.py` — общий запуск sentiment через Ollama, строгий парсинг `-3..3`, `prompt_hash`, защита от смешивания экспериментов.
+- Создать: `sentiment_lab/walk_forward_core.py` — чистая WF-логика с параметризуемым диапазоном sentiment.
+- Создать: `sentiment_lab/walk_forward_run.py` — CLI для массового WF-запуска и записи `trades.*`, `summary.json`, `results/_summary/<prompt_id>/summary.*`.
+- Создать: `sentiment_lab/report.py` — CLI для модельных HTML, сводного Excel и открытия HTML в Chrome.
+- Создать: `tests/test_config.py` — тесты конфига и путей.
+- Создать: `tests/test_sentiment_analysis.py` — тесты парсинга, хэша, защиты PKL и небольшого сценария расчёта.
+- Создать: `tests/test_walk_forward_core.py` — тесты WF-ядра.
+- Создать: `tests/test_walk_forward_run.py` — тесты записи результатов в `results/<ticker>/<model>/<prompt_id>/`.
+- Создать: `tests/test_report.py` — тесты HTML `<title>`/`<h1>`, KPI, открытия вкладок.
+- Изменить: `requirements.txt` — добавить `pytest` и `typer`, если их нет.
+- Изменить: `.gitignore` — добавить сгенерированные артефакты проекта.
+- Изменить: `README.md` — коротко описать запуск sentiment, WF и report.
 
-## Task 1: Config And Settings
+## Задача 1: Конфиг и настройки
 
-**Files:**
-- Create: `settings.yaml`
-- Create: `sentiment_lab/__init__.py`
-- Create: `sentiment_lab/config.py`
-- Create: `tests/test_config.py`
-- Modify: `requirements.txt`
+**Файлы:**
+- Создать: `settings.yaml`
+- Создать: `sentiment_lab/__init__.py`
+- Создать: `sentiment_lab/config.py`
+- Создать: `tests/test_config.py`
+- Изменить: `requirements.txt`
 
-- [ ] **Step 1: Write failing config tests**
+- [ ] **Шаг 1: Написать падающие тесты конфига**
 
-Create `tests/test_config.py`:
+Создать `tests/test_config.py`:
 
 ```python
 from pathlib import Path
@@ -160,19 +160,19 @@ def test_build_model_run_configs_uses_results_ticker_model_prompt_order(tmp_path
     ]
 ```
 
-- [ ] **Step 2: Run config tests and verify failure**
+- [ ] **Шаг 2: Запустить тесты конфига и убедиться, что они падают**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_config.py -q
 ```
 
-Expected: FAIL with `ModuleNotFoundError: No module named 'sentiment_lab'`.
+Ожидаемый результат: FAIL с `ModuleNotFoundError: No module named 'sentiment_lab'`.
 
-- [ ] **Step 3: Add settings and config implementation**
+- [ ] **Шаг 3: Добавить settings.yaml и реализацию конфига**
 
-Create `settings.yaml` with the exact project defaults from the spec, including:
+Создать `settings.yaml` с точными настройками проекта из спецификации, включая:
 
 ```yaml
 sentiment:
@@ -189,13 +189,13 @@ sentiment:
   max_retry_passes: 3
 ```
 
-Create `sentiment_lab/__init__.py`:
+Создать `sentiment_lab/__init__.py`:
 
 ```python
 """Инструменты для экспериментов с sentiment-промптами и walk-forward бэктестами."""
 ```
 
-Create `sentiment_lab/config.py` with:
+Создать `sentiment_lab/config.py` со следующим содержимым:
 
 ```python
 """Загружает settings.yaml и строит конфигурации запусков.
@@ -286,7 +286,7 @@ def validate_prompt_id(prompt_id: str) -> str:
 
 
 def prompt_hash(prompt_template: str, scale_min: int, scale_max: int) -> str:
-    """Возвращает короткий SHA-256 hash активного промпта и диапазона."""
+    """Возвращает короткий SHA-256 хэш активного промпта и диапазона."""
 
     payload = f"{scale_min}\n{scale_max}\n{prompt_template}".encode("utf-8")
     return hashlib.sha256(payload).hexdigest()[:16]
@@ -414,39 +414,39 @@ def build_model_run_configs(
     return configs
 ```
 
-Add missing packages to `requirements.txt` if absent:
+Добавить недостающие пакеты в `requirements.txt`, если их нет:
 
 ```text
 pytest==9.0.2
 typer==0.24.1
 ```
 
-- [ ] **Step 4: Run config tests and commit**
+- [ ] **Шаг 4: Запустить тесты конфига и сделать коммит**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_config.py -q
 ```
 
-Expected: PASS.
+Ожидаемый результат: PASS.
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- settings.yaml sentiment_lab/__init__.py sentiment_lab/config.py tests/test_config.py requirements.txt
 git commit -m "Добавить конфигурацию экспериментов"
 ```
 
-## Task 2: Sentiment Parsing, Prompt Hash, And PKL Safety
+## Задача 2: Парсинг sentiment, prompt_hash и безопасность PKL
 
-**Files:**
-- Create: `sentiment_lab/sentiment_analysis.py`
-- Create: `tests/test_sentiment_analysis.py`
+**Файлы:**
+- Создать: `sentiment_lab/sentiment_analysis.py`
+- Создать: `tests/test_sentiment_analysis.py`
 
-- [ ] **Step 1: Write failing sentiment utility tests**
+- [ ] **Шаг 1: Написать падающие тесты sentiment-утилит**
 
-Create `tests/test_sentiment_analysis.py`:
+Создать `tests/test_sentiment_analysis.py`:
 
 ```python
 from pathlib import Path
@@ -509,19 +509,19 @@ def test_ensure_prompt_metadata_rejects_same_prompt_id_with_different_hash(tmp_p
         ensure_prompt_metadata_compatible(pkl_path, prompt_id="baseline_3", prompt_hash_value="different")
 ```
 
-- [ ] **Step 2: Run sentiment tests and verify failure**
+- [ ] **Шаг 2: Запустить sentiment-тесты и убедиться, что они падают**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_sentiment_analysis.py -q
 ```
 
-Expected: FAIL because `sentiment_lab.sentiment_analysis` does not exist.
+Ожидаемый результат: FAIL, потому что `sentiment_lab.sentiment_analysis` ещё не существует.
 
-- [ ] **Step 3: Implement sentiment utility functions**
+- [ ] **Шаг 3: Реализовать sentiment-утилиты**
 
-Create `sentiment_lab/sentiment_analysis.py` with module docstring and examples:
+Создать `sentiment_lab/sentiment_analysis.py` с описанием модуля и примерами:
 
 ```python
 """Собирает sentiment-оценки новостей через локальные модели Ollama.
@@ -645,32 +645,32 @@ def processed_at_utc() -> datetime:
     return datetime.now(timezone.utc)
 ```
 
-- [ ] **Step 4: Run sentiment utility tests and commit**
+- [ ] **Шаг 4: Запустить тесты sentiment-утилит и сделать коммит**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_sentiment_analysis.py -q
 ```
 
-Expected: PASS.
+Ожидаемый результат: PASS.
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- sentiment_lab/sentiment_analysis.py tests/test_sentiment_analysis.py
 git commit -m "Добавить базовую обработку sentiment"
 ```
 
-## Task 3: Sentiment Scoring Workflow And CLI
+## Задача 3: Расчёт sentiment и CLI
 
-**Files:**
-- Modify: `sentiment_lab/sentiment_analysis.py`
-- Modify: `tests/test_sentiment_analysis.py`
+**Файлы:**
+- Изменить: `sentiment_lab/sentiment_analysis.py`
+- Изменить: `tests/test_sentiment_analysis.py`
 
-- [ ] **Step 1: Add failing workflow test with fake Ollama**
+- [ ] **Шаг 1: Добавить падающий тест сценария расчёта с поддельным Ollama**
 
-Append to `tests/test_sentiment_analysis.py`:
+Добавить в `tests/test_sentiment_analysis.py`:
 
 ```python
 from sentiment_lab.config import ModelRunConfig, SentimentSettings
@@ -730,19 +730,19 @@ def test_process_markdown_files_writes_prompt_metadata_and_market_features(tmp_p
     assert df.loc[0, "next_body"] is None
 ```
 
-- [ ] **Step 2: Run workflow test and verify failure**
+- [ ] **Шаг 2: Запустить тест сценария расчёта и убедиться, что он падает**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_sentiment_analysis.py::test_process_markdown_files_writes_prompt_metadata_and_market_features -q
 ```
 
-Expected: FAIL because `process_markdown_files` does not exist.
+Ожидаемый результат: FAIL, потому что `process_markdown_files` ещё не существует.
 
-- [ ] **Step 3: Implement workflow and CLI**
+- [ ] **Шаг 3: Реализовать сценарий расчёта и CLI**
 
-Extend `sentiment_lab/sentiment_analysis.py` with:
+Расширить `sentiment_lab/sentiment_analysis.py` следующим кодом:
 
 ```python
 import logging
@@ -973,32 +973,32 @@ if __name__ == "__main__":
     app()
 ```
 
-- [ ] **Step 4: Run sentiment tests and commit**
+- [ ] **Шаг 4: Запустить sentiment-тесты и сделать коммит**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_sentiment_analysis.py -q
 ```
 
-Expected: PASS.
+Ожидаемый результат: PASS.
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- sentiment_lab/sentiment_analysis.py tests/test_sentiment_analysis.py
-git commit -m "Добавить общий sentiment runner"
+git commit -m "Добавить общий sentiment-запуск"
 ```
 
-## Task 4: Dynamic Walk-Forward Core
+## Задача 4: Динамическое walk-forward ядро
 
-**Files:**
-- Create: `sentiment_lab/walk_forward_core.py`
-- Create: `tests/test_walk_forward_core.py`
+**Файлы:**
+- Создать: `sentiment_lab/walk_forward_core.py`
+- Создать: `tests/test_walk_forward_core.py`
 
-- [ ] **Step 1: Write failing walk-forward core tests**
+- [ ] **Шаг 1: Написать падающие тесты walk-forward ядра**
 
-Create `tests/test_walk_forward_core.py`:
+Создать `tests/test_walk_forward_core.py`:
 
 ```python
 from datetime import date
@@ -1057,19 +1057,19 @@ def test_run_walk_forward_day_uses_training_only_and_dynamic_scale() -> None:
     assert len(day.rules or []) == 7
 ```
 
-- [ ] **Step 2: Run core tests and verify failure**
+- [ ] **Шаг 2: Запустить тесты ядра и убедиться, что они падают**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_walk_forward_core.py -q
 ```
 
-Expected: FAIL because `sentiment_lab.walk_forward_core` does not exist.
+Ожидаемый результат: FAIL, потому что `sentiment_lab.walk_forward_core` ещё не существует.
 
-- [ ] **Step 3: Port and parameterize WF core**
+- [ ] **Шаг 3: Перенести и параметризовать WF-ядро**
 
-Create `sentiment_lab/walk_forward_core.py` by porting `pj19/walk_forward/core.py` and making these concrete changes:
+Создать `sentiment_lab/walk_forward_core.py`, перенеся расчёты из `pj19/walk_forward/core.py` и внеся такие конкретные изменения:
 
 ```python
 """Ядро дневного walk-forward бэктеста.
@@ -1079,7 +1079,7 @@ Create `sentiment_lab/walk_forward_core.py` by porting `pj19/walk_forward/core.p
 """
 ```
 
-Required signatures:
+Обязательные сигнатуры:
 
 ```python
 def sentiment_values(scale_min: int, scale_max: int) -> list[int]:
@@ -1102,34 +1102,34 @@ def run_walk_forward_day(..., prompt_id: str, scale_min: int, scale_max: int) ->
     ...
 ```
 
-Use the same calculations from `pj19/walk_forward/core.py` for `training_window_for`, `build_follow_trades`, `recommend_action`, `match_action`, `direction_for_action`, `build_backtest`, `summarize_model`, `save_model_outputs`, and `save_global_summary`, but include `prompt_id` in every summary/trade row.
+Использовать те же расчёты из `pj19/walk_forward/core.py` для `training_window_for`, `build_follow_trades`, `recommend_action`, `match_action`, `direction_for_action`, `build_backtest`, `summarize_model`, `save_model_outputs` и `save_global_summary`, но добавлять `prompt_id` в каждую строку summary и trades.
 
-- [ ] **Step 4: Run core tests and commit**
+- [ ] **Шаг 4: Запустить тесты ядра и сделать коммит**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_walk_forward_core.py -q
 ```
 
-Expected: PASS.
+Ожидаемый результат: PASS.
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- sentiment_lab/walk_forward_core.py tests/test_walk_forward_core.py
 git commit -m "Добавить walk-forward ядро"
 ```
 
-## Task 5: Walk-Forward Runner Outputs
+## Задача 5: Выходы модуля walk-forward запуска
 
-**Files:**
-- Create: `sentiment_lab/walk_forward_run.py`
-- Create: `tests/test_walk_forward_run.py`
+**Файлы:**
+- Создать: `sentiment_lab/walk_forward_run.py`
+- Создать: `tests/test_walk_forward_run.py`
 
-- [ ] **Step 1: Write failing runner tests**
+- [ ] **Шаг 1: Написать падающие тесты модуля запуска**
 
-Create `tests/test_walk_forward_run.py`:
+Создать `tests/test_walk_forward_run.py`:
 
 ```python
 from datetime import date
@@ -1196,19 +1196,19 @@ def test_run_one_model_writes_outputs_to_results_ticker_model_prompt(tmp_path: P
     assert (pkl_path.parent / "summary.json").exists()
 ```
 
-- [ ] **Step 2: Run runner tests and verify failure**
+- [ ] **Шаг 2: Запустить тесты модуля запуска и убедиться, что они падают**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_walk_forward_run.py -q
 ```
 
-Expected: FAIL because `sentiment_lab.walk_forward_run` does not exist.
+Ожидаемый результат: FAIL, потому что `sentiment_lab.walk_forward_run` ещё не существует.
 
-- [ ] **Step 3: Implement runner and CLI**
+- [ ] **Шаг 3: Реализовать модуль запуска и CLI**
 
-Create `sentiment_lab/walk_forward_run.py`:
+Создать `sentiment_lab/walk_forward_run.py`:
 
 ```python
 """Запускает дневной walk-forward бэктест по готовым sentiment_scores.pkl.
@@ -1219,7 +1219,7 @@ Create `sentiment_lab/walk_forward_run.py`:
 """
 ```
 
-Required functions:
+Обязательные функции:
 
 ```python
 def load_sentiment(path: Path) -> pd.DataFrame:
@@ -1242,40 +1242,40 @@ def run_one_model(
     ...
 ```
 
-Implementation rules:
+Правила реализации:
 
-- call `run_walk_forward_model` from `sentiment_lab.walk_forward_core`;
-- write model outputs into `config.model_output_dir`;
-- write global summary into `results/_summary/<prompt_id>/summary.csv` and `summary.xlsx`;
-- include `prompt_id` in summary rows and trades;
-- continue by model when `keep_going` is true.
+- вызвать `run_walk_forward_model` из `sentiment_lab.walk_forward_core`;
+- писать модельные результаты в `config.model_output_dir`;
+- писать глобальную сводку в `results/_summary/<prompt_id>/summary.csv` и `summary.xlsx`;
+- добавлять `prompt_id` в строки summary и сделки;
+- продолжать по моделям, когда `keep_going` равен true.
 
-- [ ] **Step 4: Run runner tests and commit**
+- [ ] **Шаг 4: Запустить тесты модуля запуска и сделать коммит**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_walk_forward_core.py tests/test_walk_forward_run.py -q
 ```
 
-Expected: PASS.
+Ожидаемый результат: PASS.
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- sentiment_lab/walk_forward_run.py tests/test_walk_forward_run.py
 git commit -m "Добавить запуск walk-forward"
 ```
 
-## Task 6: Per-Model HTML Reports And Browser Orchestrator
+## Задача 6: Модельные HTML-отчёты и браузерный оркестратор
 
-**Files:**
-- Create: `sentiment_lab/report.py`
-- Create: `tests/test_report.py`
+**Файлы:**
+- Создать: `sentiment_lab/report.py`
+- Создать: `tests/test_report.py`
 
-- [ ] **Step 1: Write failing report tests**
+- [ ] **Шаг 1: Написать падающие тесты отчётов**
 
-Create `tests/test_report.py`:
+Создать `tests/test_report.py`:
 
 ```python
 from pathlib import Path
@@ -1348,19 +1348,19 @@ def test_open_reports_in_chrome_passes_all_reports_to_one_new_window(tmp_path: P
     popen.assert_called_once_with([str(chrome), "--new-window", str(reports[0]), str(reports[1])])
 ```
 
-- [ ] **Step 2: Run report tests and verify failure**
+- [ ] **Шаг 2: Запустить тесты отчётов и убедиться, что они падают**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_report.py -q
 ```
 
-Expected: FAIL because `sentiment_lab.report` does not exist.
+Ожидаемый результат: FAIL, потому что `sentiment_lab.report` ещё не существует.
 
-- [ ] **Step 3: Implement report module**
+- [ ] **Шаг 3: Реализовать модуль отчётов**
 
-Create `sentiment_lab/report.py`:
+Создать `sentiment_lab/report.py`:
 
 ```python
 """Строит модельные HTML-отчёты walk-forward и открывает их в Chrome.
@@ -1371,7 +1371,7 @@ Create `sentiment_lab/report.py`:
 """
 ```
 
-Required functions:
+Обязательные функции:
 
 ```python
 def build_model_html(
@@ -1402,42 +1402,42 @@ def open_reports_in_chrome(chrome_path: Path, reports: list[Path]) -> None:
     ...
 ```
 
-HTML must include:
+HTML должен включать:
 
 - `<title>{ticker} / {model_dir} / {sentiment_model} / {prompt_id}</title>`;
 - `<h1>{ticker} / {model_dir} / {sentiment_model} / {prompt_id}</h1>`;
-- KPI cards;
-- Plotly equity, drawdown, daily P/L, sentiment distribution;
-- table named `Прогнозы`;
-- table named `Сделки`;
-- skipped/error diagnostics if present.
+- карточки KPI;
+- Plotly-графики equity, drawdown, дневного P/L и распределения sentiment;
+- таблицу с названием `Прогнозы`;
+- таблицу с названием `Сделки`;
+- диагностику skipped/error дней, если они есть.
 
-- [ ] **Step 4: Run report tests and commit**
+- [ ] **Шаг 4: Запустить тесты отчётов и сделать коммит**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests/test_report.py -q
 ```
 
-Expected: PASS.
+Ожидаемый результат: PASS.
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- sentiment_lab/report.py tests/test_report.py
 git commit -m "Добавить модельные walk-forward отчёты"
 ```
 
-## Task 7: Documentation, Ignores, And Full Verification
+## Задача 7: Документация, ignore-правила и полная проверка
 
-**Files:**
-- Modify: `.gitignore`
-- Modify: `README.md`
+**Файлы:**
+- Изменить: `.gitignore`
+- Изменить: `README.md`
 
-- [ ] **Step 1: Add generated artifacts to .gitignore**
+- [ ] **Шаг 1: Добавить сгенерированные артефакты в .gitignore**
 
-Append to `.gitignore`:
+Добавить в `.gitignore`:
 
 ```gitignore
 
@@ -1449,9 +1449,9 @@ log/
 *.html
 ```
 
-- [ ] **Step 2: Update README with working commands**
+- [ ] **Шаг 2: Обновить README рабочими командами**
 
-Update `README.md` to include:
+Обновить `README.md`, добавив:
 
 ```markdown
 ## Запуск
@@ -1477,58 +1477,58 @@ Walk-forward:
 Артефакты одного эксперимента лежат в `results/<ticker>/<model>/<prompt_id>/`.
 ```
 
-- [ ] **Step 3: Run full test suite**
+- [ ] **Шаг 3: Запустить полный набор тестов**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: all tests PASS.
+Ожидаемый результат: все тесты PASS.
 
-- [ ] **Step 4: Run lint if ruff is installed**
+- [ ] **Шаг 4: Запустить линтер, если установлен ruff**
 
-Run:
+Запуск:
 
 ```powershell
 .venv\Scripts\python.exe -m ruff check .
 ```
 
-Expected: PASS or only pre-existing warnings unrelated to changed files. If ruff reports issues in new files, fix them before committing.
+Ожидаемый результат: PASS или только старые предупреждения, не связанные с изменёнными файлами. Если ruff найдёт проблемы в новых файлах, исправить их до коммита.
 
-- [ ] **Step 5: Commit documentation and ignores**
+- [ ] **Шаг 5: Закоммитить документацию и ignore-правила**
 
-Commit:
+Коммит:
 
 ```powershell
 git add -- .gitignore README.md
 git commit -m "Описать запуск экспериментального пайплайна"
 ```
 
-## Self-Review
+## Самопроверка
 
-Spec coverage:
+Покрытие спецификации:
 
-- `prompt_template` and active `prompt_id` in `settings.yaml`: Task 1.
-- `token_limit: 32000` as warning threshold: Task 1 and Task 3.
-- `results/<ticker>/<model>/<prompt_id>/` order: Tasks 1, 3, 5, 6.
-- Sentiment range `-3..3`: Tasks 1, 2, 4.
-- Separate PKL per model and prompt: Tasks 1 and 3.
-- Prompt hash conflict protection: Task 2.
-- Only `mix` and `rts`, all enabled local models: Task 1.
-- Walk-forward only: Tasks 4 and 5.
-- Per-model wide HTML report with title/h1 including ticker/model/prompt_id: Task 6.
-- Browser opens all model HTML files in one new window with tabs: Task 6.
-- Generated artifacts ignored: Task 7.
+- `prompt_template` и активный `prompt_id` в `settings.yaml`: задача 1.
+- `token_limit: 32000` как порог предупреждения: задачи 1 и 3.
+- порядок `results/<ticker>/<model>/<prompt_id>/`: задачи 1, 3, 5 и 6.
+- диапазон sentiment `-3..3`: задачи 1, 2 и 4.
+- отдельный PKL на модель и промпт: задачи 1 и 3.
+- защита от конфликта prompt_hash: задача 2.
+- только `mix` и `rts`, все включённые локальные модели: задача 1.
+- только walk-forward: задачи 4 и 5.
+- широкий HTML-отчёт на модель с `<title>`/`<h1>`, включающими ticker/model/prompt_id: задача 6.
+- браузер открывает все модельные HTML в одном новом окне с вкладками: задача 6.
+- сгенерированные артефакты игнорируются: задача 7.
 
-Placeholder scan:
+Проверка незакрытых мест:
 
-- The plan contains no placeholder markers or open-ended implementation gaps.
-- Each task has concrete file paths, test code, expected command output, and Russian commit messages.
+- план не содержит маркеров заглушек или незакрытых реализационных пробелов.
+- каждая задача содержит конкретные пути файлов, код тестов, ожидаемый вывод команд и русские сообщения коммитов.
 
-Type consistency:
+Согласованность типов:
 
-- `ModelRunConfig.prompt_id`, `SentimentSettings.prompt_id`, and report `prompt_id` use the same name.
-- Path templates consistently use `results/{ticker_lc}/{model_dir}/{prompt_id}` for model artifacts and `results/_summary/{prompt_id}` for summaries.
-- `sentiment_model` in reports means Ollama model name; `model_dir` means folder-safe model key.
+- `ModelRunConfig.prompt_id`, `SentimentSettings.prompt_id` и `report.prompt_id` используют одно и то же имя.
+- шаблоны путей последовательно используют `results/{ticker_lc}/{model_dir}/{prompt_id}` для модельных артефактов и `results/_summary/{prompt_id}` для сводок.
+- `sentiment_model` в отчётах означает имя Ollama-модели; `model_dir` означает ключ модели, безопасный для имени папки.
