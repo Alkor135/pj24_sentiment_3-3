@@ -3,7 +3,8 @@
 Примеры запуска:
     .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis
     .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis --tickers mix,rts --models all
-    .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis --tickers mix,rts --models gemma3_12b,qwen2.5_7b
+    .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis --tickers mix,rts --models gemma3_12b,gemma4_e2b,gemma4_e4b,qwen2.5_7b,qwen2.5_14b,qwen3_14b
+    .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis --tickers mix,rts --models gemma3_12b,gemma4_e2b,gemma4_e4b,qwen2.5_7b,qwen2.5_14b  AlfaM
 
 Модуль содержит утилиты парсинга, защиту PKL от смешивания prompt_id,
 расчёт sentiment по markdown-файлам и CLI массового запуска.
