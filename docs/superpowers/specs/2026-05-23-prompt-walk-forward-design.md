@@ -37,38 +37,38 @@ tests/
 Целевая структура артефактов:
 
 ```text
-mix/
-  gemma3_12b/
-    baseline_3/
-      sentiment_scores.pkl
-  qwen3_14b/
-    baseline_3/
-      sentiment_scores.pkl
-rts/
-  gemma3_12b/
-    baseline_3/
-      sentiment_scores.pkl
 results/
-  walk_forward/
+  mix/
+    gemma3_12b/
+      baseline_3/
+        sentiment_scores.pkl
+        trades.csv
+        trades.xlsx
+        summary.json
+        walk_forward_report.html
+    qwen3_14b/
+      baseline_3/
+        sentiment_scores.pkl
+        trades.csv
+        trades.xlsx
+        summary.json
+        walk_forward_report.html
+  rts/
+    gemma3_12b/
+      baseline_3/
+        sentiment_scores.pkl
+        trades.csv
+        trades.xlsx
+        summary.json
+        walk_forward_report.html
+  _summary/
     baseline_3/
-      MIX/
-        gemma3_12b/
-          trades.csv
-          trades.xlsx
-          summary.json
-          walk_forward_report.html
-      RTS/
-        gemma3_12b/
-          trades.csv
-          trades.xlsx
-          summary.json
-          walk_forward_report.html
       summary.csv
       summary.xlsx
       walk_forward_summary.xlsx
 ```
 
-Папки `mix/<model>/<prompt_id>/` и `rts/<model>/<prompt_id>/` являются хранилищем данных, а не местом для копий скриптов.
+Папки `results/<ticker_lc>/<model_dir>/<prompt_id>/` являются конечными папками экспериментов. В каждой такой папке лежат sentiment PKL, walk-forward сделки, JSON summary и собственный HTML-отчёт. Папка `results/_summary/<prompt_id>/` хранит только сводные файлы по всему запуску и не заменяет модельные HTML.
 
 ## Конфигурация
 
@@ -102,7 +102,7 @@ sentiment:
   scale_max: 3
   prompt_id: baseline_3
   prompt_template: "Оцени влияние новостей на {ticker} от -3 до +3.\n\nТекст новости:\n\n{news_text}\n\nВерни только одно число от -3 до +3 без пояснений."
-  output_pkl_template: "{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl"
+  output_pkl_template: "results/{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl"
   use_cache: true
   keep_alive: 5m
   ollama_timeout_seconds: 180
@@ -151,7 +151,8 @@ walk_forward:
   min_train_rows: 20
   save_daily_artifacts: false
   keep_going: true
-  output_dir_template: "results/walk_forward/{prompt_id}"
+  model_output_dir_template: "results/{ticker_lc}/{model_dir}/{prompt_id}"
+  summary_dir_template: "results/_summary/{prompt_id}"
 ```
 
 Правила:
@@ -219,7 +220,8 @@ CLI должен позволять запуск:
 2. Тестовая строка: только дата `D`.
 3. Правила `follow/invert/skip` строятся только по обучающему окну.
 4. Тестовый день и будущие даты не попадают в обучение.
-5. Результаты сохраняются внутри `results/walk_forward/{prompt_id}/`.
+5. Результаты модели сохраняются внутри `results/{ticker_lc}/{model_dir}/{prompt_id}/`.
+6. Сводные файлы всего запуска сохраняются внутри `results/_summary/{prompt_id}/`.
 
 CLI:
 
@@ -231,14 +233,14 @@ CLI:
 
 ## Отчёты
 
-Модуль `sentiment_lab/report.py` строит отчёты по `results/walk_forward/{prompt_id}/`.
+Модуль `sentiment_lab/report.py` строит отчёты по конечным папкам `results/{ticker_lc}/{model_dir}/{prompt_id}/`.
 
 Основной HTML-отчёт должен быть не общим dashboard, а отдельной широкой страницей для каждой пары `ticker/model_dir/prompt_id`, по смыслу близкой к модельным HTML-отчётам из `pj19`.
 
 Путь модельного отчёта:
 
 ```text
-results/walk_forward/{prompt_id}/{TICKER}/{model_dir}/walk_forward_report.html
+results/{ticker_lc}/{model_dir}/{prompt_id}/walk_forward_report.html
 ```
 
 Заголовок вкладки браузера (`<title>`) и видимый заголовок страницы (`<h1>`) должны включать:
@@ -270,9 +272,9 @@ MIX / gemma3_12b / gemma3:12b / baseline_3
 Сводные выходы по всему запуску остаются нужны для сравнения моделей:
 
 ```text
-results/walk_forward/{prompt_id}/summary.csv
-results/walk_forward/{prompt_id}/summary.xlsx
-results/walk_forward/{prompt_id}/walk_forward_summary.xlsx
+results/_summary/{prompt_id}/summary.csv
+results/_summary/{prompt_id}/summary.xlsx
+results/_summary/{prompt_id}/walk_forward_summary.xlsx
 ```
 
 `walk_forward_summary.xlsx` содержит leaderboard по ключу `ticker + model_dir + prompt_id`, но не заменяет модельные HTML-страницы.
@@ -326,7 +328,7 @@ CLI отчётов:
 - walk-forward окно исключает тестовый день;
 - `prompt_id` попадает в путь `pkl`;
 - `prompt_id` попадает в путь walk-forward результатов;
-- модельный HTML-отчёт пишется в папку `results/walk_forward/{prompt_id}/{TICKER}/{model_dir}/`;
+- модельный HTML-отчёт пишется в папку `results/{ticker_lc}/{model_dir}/{prompt_id}/`;
 - `<title>` и `<h1>` модельного HTML содержат тикер, модель и `prompt_id`;
 - оркестратор отчётов собирает список модельных HTML и передаёт их в Chrome одним запуском;
 - сводный Excel агрегирует строки по `ticker/model_dir/prompt_id`.
@@ -334,8 +336,9 @@ CLI отчётов:
 ## Критерии Приёмки
 
 - В проекте есть один корневой `settings.yaml` с активным `prompt_id` и `prompt_template`.
-- Sentiment-оценки пишутся в `{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl`.
-- Walk-forward результаты пишутся в `results/walk_forward/{prompt_id}/`.
+- Sentiment-оценки пишутся в `results/{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl`.
+- Walk-forward результаты модели пишутся в `results/{ticker_lc}/{model_dir}/{prompt_id}/`.
+- Сводные файлы всего запуска пишутся в `results/_summary/{prompt_id}/`.
 - Для каждой пары `ticker/model_dir/prompt_id` создаётся отдельный широкий `walk_forward_report.html`.
 - В названии вкладки и заголовке каждого HTML есть тикер, модель и `prompt_id`.
 - Оркестратор отчётов открывает модельные HTML в одном новом окне браузера, каждый файл в своей вкладке.
