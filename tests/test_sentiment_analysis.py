@@ -8,6 +8,7 @@ from sentiment_lab.config import ModelRunConfig, SentimentSettings
 from sentiment_lab.sentiment_analysis import (
     build_prompt,
     ensure_prompt_metadata_compatible,
+    parse_ollama_processor_status,
     parse_sentiment_strict,
     process_markdown_files,
     round_half_away_from_zero,
@@ -26,6 +27,21 @@ def test_parse_sentiment_strict_clamps_to_configured_range() -> None:
     assert parse_sentiment_strict("-3.9", scale_min=-3, scale_max=3) == -3
     assert parse_sentiment_strict("4", scale_min=-3, scale_max=3) == 3
     assert parse_sentiment_strict("ответ: 2", scale_min=-3, scale_max=3) is None
+
+
+def test_parse_ollama_processor_status_reports_cpu_gpu_split() -> None:
+    ps_output = "\n".join(
+        [
+            "NAME             ID              SIZE      PROCESSOR          UNTIL",
+            "gemma3:12b       abc123          8.1 GB    48%/52% CPU/GPU   4 minutes from now",
+            "qwen3:14b        def456          9.3 GB    100% GPU          5 minutes from now",
+            "gpt-oss:20b      ghi789          13 GB     100% CPU          5 minutes from now",
+        ]
+    )
+
+    assert parse_ollama_processor_status(ps_output, "gemma3:12b") == "CPU 48% / GPU 52%"
+    assert parse_ollama_processor_status(ps_output, "qwen3:14b") == "CPU 0% / GPU 100%"
+    assert parse_ollama_processor_status(ps_output, "gpt-oss:20b") == "CPU 100% / GPU 0%"
 
 
 def test_build_prompt_supports_project_placeholders() -> None:
@@ -111,3 +127,49 @@ def test_process_markdown_files_writes_prompt_metadata_and_market_features(tmp_p
     assert df.loc[0, "sentiment"] == 2
     assert df.loc[0, "body"] is None
     assert df.loc[0, "next_body"] is None
+
+
+def test_process_markdown_files_prints_model_status_and_checkpoint(tmp_path: Path) -> None:
+    md_dir = tmp_path / "md"
+    md_dir.mkdir()
+    for day in ("2025-09-01", "2025-09-02"):
+        (md_dir / f"{day}.md").write_text(f"Новость {day}", encoding="utf-8")
+    output_pkl = tmp_path / "results" / "mix" / "gemma3_12b" / "baseline_3" / "sentiment_scores.pkl"
+    config = ModelRunConfig(
+        ticker_lc="mix",
+        ticker="MIX",
+        model_dir="gemma3_12b",
+        ollama_model="gemma3:12b",
+        prompt_id="baseline_3",
+        quantity_test=1,
+        sentiment_pkl=output_pkl,
+        model_output_dir=output_pkl.parent,
+    )
+    sentiment = SentimentSettings(
+        scale_min=-3,
+        scale_max=3,
+        prompt_id="baseline_3",
+        prompt_template="Оцени {ticker}: {news_text}",
+        output_pkl_template="results/{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl",
+        use_cache=True,
+        keep_alive="5m",
+        ollama_timeout_seconds=180,
+        token_limit=32000,
+        save_every=2,
+        max_retry_passes=0,
+    )
+    messages: list[str] = []
+
+    process_markdown_files(
+        config=config,
+        sentiment_settings=sentiment,
+        markdown_dir=md_dir,
+        quote_db_path=None,
+        run_ollama_func=lambda **_: "1",
+        processor_status_func=lambda _: "CPU 25% / GPU 75%",
+        console_func=messages.append,
+        show_progress=False,
+    )
+
+    assert any("[MODEL]" in message and "CPU 25% / GPU 75%" in message for message in messages)
+    assert any("[CHECKPOINT]" in message and "2 обработано" in message for message in messages)

@@ -3,9 +3,10 @@
 Примеры запуска:
     .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis
     .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis --tickers mix,rts --models all
+    .venv\\Scripts\\python.exe -m sentiment_lab.sentiment_analysis --tickers mix,rts --models gemma3_12b,qwen2.5_7b
 
-На первом шаге модуль содержит базовые утилиты парсинга и защиты PKL;
-полный CLI расчёта добавляется отдельной задачей.
+Модуль содержит утилиты парсинга, защиту PKL от смешивания prompt_id,
+расчёт sentiment по markdown-файлам и CLI массового запуска.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from pathlib import Path
 import pickle
 import re
 import sqlite3
+import subprocess
 from typing import Any, Callable
 
 import pandas as pd
@@ -165,6 +167,49 @@ def warn_if_token_limit_exceeded(prompt: str, token_limit: int, file_name: str) 
     return prompt_tokens
 
 
+def parse_ollama_processor_status(ps_output: str, model: str) -> str:
+    """Извлекает из `ollama ps` распределение модели между CPU и GPU."""
+
+    for line in ps_output.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith(model):
+            continue
+
+        mixed = re.search(r"(?P<cpu>\d+)%/(?P<gpu>\d+)%\s+CPU/GPU", stripped)
+        if mixed:
+            return f"CPU {mixed.group('cpu')}% / GPU {mixed.group('gpu')}%"
+
+        gpu_only = re.search(r"(?P<gpu>\d+)%\s+GPU", stripped)
+        if gpu_only:
+            return f"CPU 0% / GPU {gpu_only.group('gpu')}%"
+
+        cpu_only = re.search(r"(?P<cpu>\d+)%\s+CPU", stripped)
+        if cpu_only:
+            return f"CPU {cpu_only.group('cpu')}% / GPU 0%"
+
+        return "модель загружена, распределение CPU/GPU не распознано"
+
+    return "модель не отображается в ollama ps"
+
+
+def get_ollama_processor_status(model: str) -> str:
+    """Возвращает текущую загрузку модели в CPU/GPU по выводу `ollama ps`."""
+
+    try:
+        completed = subprocess.run(
+            ["ollama", "ps"],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+    except Exception as exc:
+        return f"статус Ollama недоступен ({exc.__class__.__name__})"
+    return parse_ollama_processor_status(completed.stdout, model)
+
+
 def run_ollama(*, model: str, prompt: str, keep_alive: str, timeout: int) -> str:
     """Вызывает локальный Ollama API с детерминированными параметрами."""
 
@@ -287,6 +332,8 @@ def _score_one_file(
     sentiment_settings: SentimentSettings,
     active_prompt_hash: str,
     run_ollama_func: Callable[..., str],
+    processor_status_func: Callable[[str], str],
+    console_func: Callable[[str], None],
 ) -> dict[str, Any]:
     """Считает sentiment и метаданные для одного markdown-файла."""
 
@@ -298,6 +345,12 @@ def _score_one_file(
         model_dir=config.model_dir,
         ollama_model=config.ollama_model,
         news_text=news_text,
+    )
+    processor_status = processor_status_func(config.ollama_model)
+    console_func(
+        "[MODEL] "
+        f"{config.ticker}/{config.model_dir}/{config.prompt_id} {md_file.name}: "
+        f"{config.ollama_model} -> {processor_status}"
     )
     raw_response = ""
     sentiment: int | None = None
@@ -349,6 +402,9 @@ def process_markdown_files(
     markdown_dir: Path,
     quote_db_path: Path | None,
     run_ollama_func: Callable[..., str] = run_ollama,
+    processor_status_func: Callable[[str], str] = get_ollama_processor_status,
+    console_func: Callable[[str], None] = typer.echo,
+    show_progress: bool = True,
 ) -> pd.DataFrame:
     """Обрабатывает markdown-файлы одной пары тикер-модель-промпт и пишет PKL."""
 
@@ -370,7 +426,14 @@ def process_markdown_files(
     }
 
     files = find_md_files(markdown_dir)
-    for md_file in tqdm(files, desc=f"{config.ticker}/{config.model_dir}/{config.prompt_id}", unit="file"):
+    progress = (
+        tqdm(files, desc=f"{config.ticker}/{config.model_dir}/{config.prompt_id}", unit="file")
+        if show_progress
+        else files
+    )
+    processed_since_checkpoint = 0
+    processed_total = 0
+    for md_file in progress:
         if sentiment_settings.use_cache and not should_process_file(md_file, existing_df):
             continue
         rows_by_path[str(md_file.resolve())] = _score_one_file(
@@ -379,11 +442,22 @@ def process_markdown_files(
             sentiment_settings=sentiment_settings,
             active_prompt_hash=active_prompt_hash,
             run_ollama_func=run_ollama_func,
+            processor_status_func=processor_status_func,
+            console_func=console_func,
         )
+        processed_since_checkpoint += 1
+        processed_total += 1
 
-        if sentiment_settings.save_every > 0 and len(rows_by_path) % sentiment_settings.save_every == 0:
+        if sentiment_settings.save_every > 0 and processed_since_checkpoint >= sentiment_settings.save_every:
             checkpoint = pd.DataFrame(rows_by_path.values())
             save_results(config.sentiment_pkl, checkpoint)
+            console_func(
+                "[CHECKPOINT] "
+                f"{config.ticker}/{config.model_dir}/{config.prompt_id}: "
+                f"{processed_total} обработано в текущем запуске, "
+                f"всего строк {len(checkpoint)} -> {config.sentiment_pkl}"
+            )
+            processed_since_checkpoint = 0
 
     df = pd.DataFrame(rows_by_path.values())
     if not df.empty and "source_date" in df.columns:
@@ -394,6 +468,11 @@ def process_markdown_files(
         )
     df = attach_market_features(df, quote_db_path)
     save_results(config.sentiment_pkl, df)
+    console_func(
+        "[SAVE] "
+        f"{config.ticker}/{config.model_dir}/{config.prompt_id}: "
+        f"финальное сохранение {len(df)} строк -> {config.sentiment_pkl}"
+    )
     return df
 
 
