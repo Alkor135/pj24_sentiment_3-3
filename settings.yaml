@@ -1,0 +1,81 @@
+project:
+  name: pj24_sentiment_3-3
+
+data:
+  db_news_dir: C:/Users/Alkor/gd/db_rss
+  markdown_root: C:/Users/Alkor/gd/md_rss_all_oil_gaz
+  quote_db_template: C:/Users/Alkor/gd/data_quote_db/{ticker}_futures_day_2025_21-00.db
+
+tickers:
+  mix:
+    ticker: MIX
+    quantity_test: 1
+    notional_capital: 105000
+    time_start: "21:00:00"
+    time_end: "20:59:59"
+  rts:
+    ticker: RTS
+    quantity_test: 1
+    notional_capital: 90000
+    time_start: "21:00:00"
+    time_end: "20:59:59"
+
+sentiment:
+  scale_min: -3
+  scale_max: 3
+  prompt_id: baseline_3
+  prompt_template: "Оцени влияние новостей на {ticker} от -3 до +3.\n\nТекст новости:\n\n{news_text}\n\nВерни только одно число от -3 до +3 без пояснений."
+  output_pkl_template: "results/{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl"
+  use_cache: true
+  keep_alive: 5m
+  ollama_timeout_seconds: 180
+  token_limit: 32000
+  save_every: 10
+  max_retry_passes: 3
+
+# Альтернативные prompt_template можно хранить здесь закомментированными.
+# prompt_template: "Оцени новость для {ticker} по шкале -3..3 и верни только число: {news_text}"
+
+models:
+  gpt-oss_20b:
+    enabled: true
+    ollama_model: gpt-oss:20b
+  gemma3_12b:
+    enabled: true
+    ollama_model: gemma3:12b
+  gemma4_26b:
+    enabled: true
+    ollama_model: gemma4:26b
+  gemma4_31b:
+    enabled: true
+    ollama_model: gemma4:31b
+  gemma4_e2b:
+    enabled: true
+    ollama_model: gemma4:e2b
+  gemma4_e4b:
+    enabled: true
+    ollama_model: gemma4:e4b
+  qwen2.5_14b:
+    enabled: true
+    ollama_model: qwen2.5:14b
+  qwen2.5_7b:
+    enabled: true
+    ollama_model: qwen2.5:7b
+  qwen3.6_35b:
+    enabled: true
+    ollama_model: qwen3.6:35b
+  qwen3_14b:
+    enabled: true
+    ollama_model: qwen3:14b
+
+walk_forward:
+  tickers: [mix, rts]
+  models: []
+  backtest_start_date: "2025-08-01"
+  backtest_end_date: null
+  train_months: 6
+  min_train_rows: 20
+  save_daily_artifacts: false
+  keep_going: true
+  model_output_dir_template: "results/{ticker_lc}/{model_dir}/{prompt_id}"
+  summary_dir_template: "results/_summary/{prompt_id}"
