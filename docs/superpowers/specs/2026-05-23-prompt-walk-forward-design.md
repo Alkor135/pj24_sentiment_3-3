@@ -56,15 +56,16 @@ results/
           trades.csv
           trades.xlsx
           summary.json
+          walk_forward_report.html
       RTS/
         gemma3_12b/
           trades.csv
           trades.xlsx
           summary.json
+          walk_forward_report.html
       summary.csv
       summary.xlsx
-      walk_forward_report.html
-      walk_forward_report.xlsx
+      walk_forward_summary.xlsx
 ```
 
 Папки `mix/<model>/<prompt_id>/` и `rts/<model>/<prompt_id>/` являются хранилищем данных, а не местом для копий скриптов.
@@ -228,24 +229,63 @@ CLI:
 .venv\Scripts\python.exe -m sentiment_lab.walk_forward_run --start-date 2025-09-01 --train-months 6
 ```
 
-## Отчёт
+## Отчёты
 
-Модуль `sentiment_lab/report.py` строит Excel и HTML отчёты по `results/walk_forward/{prompt_id}/`.
+Модуль `sentiment_lab/report.py` строит отчёты по `results/walk_forward/{prompt_id}/`.
 
-Рейтинг моделей должен учитывать ключ:
+Основной HTML-отчёт должен быть не общим dashboard, а отдельной широкой страницей для каждой пары `ticker/model_dir/prompt_id`, по смыслу близкой к модельным HTML-отчётам из `pj19`.
+
+Путь модельного отчёта:
 
 ```text
-ticker + model_dir + prompt_id
+results/walk_forward/{prompt_id}/{TICKER}/{model_dir}/walk_forward_report.html
 ```
 
-Минимальные выходы:
+Заголовок вкладки браузера (`<title>`) и видимый заголовок страницы (`<h1>`) должны включать:
+
+- тикер;
+- модельную папку;
+- имя Ollama-модели;
+- `prompt_id`.
+
+Пример:
+
+```text
+MIX / gemma3_12b / gemma3:12b / baseline_3
+```
+
+Модельный HTML-отчёт должен быть широким аналитическим отчётом, а не компактной карточкой. Минимальный состав:
+
+- блок KPI: total P/L, trades, winrate, profit factor, max drawdown, recovery factor, avg trade, best day, worst day;
+- equity curve;
+- drawdown curve;
+- дневной P/L bar chart;
+- месячная матрица или месячная сводка P/L;
+- распределение сделок по sentiment `-3..3`;
+- таблица правил или действий, которые walk-forward выбирал по дням;
+- таблица прогнозов/сигналов по дням: `source_date`, `sentiment`, `action`, `direction`, `pnl`, `train_start`, `train_end`, `train_rows`;
+- таблица всех сделок;
+- диагностический блок skipped/error дней.
+
+Сводные выходы по всему запуску остаются нужны для сравнения моделей:
 
 ```text
 results/walk_forward/{prompt_id}/summary.csv
 results/walk_forward/{prompt_id}/summary.xlsx
-results/walk_forward/{prompt_id}/walk_forward_report.html
-results/walk_forward/{prompt_id}/walk_forward_report.xlsx
+results/walk_forward/{prompt_id}/walk_forward_summary.xlsx
 ```
+
+`walk_forward_summary.xlsx` содержит leaderboard по ключу `ticker + model_dir + prompt_id`, но не заменяет модельные HTML-страницы.
+
+CLI отчётов:
+
+```powershell
+.venv\Scripts\python.exe -m sentiment_lab.report
+.venv\Scripts\python.exe -m sentiment_lab.report --tickers mix --models gemma3_12b
+.venv\Scripts\python.exe -m sentiment_lab.report --no-open-browser
+```
+
+По умолчанию после сборки отчётов оркестратор открывает одно новое окно Chrome и передаёт в него все найденные модельные `walk_forward_report.html`. Каждый HTML открывается в отдельной вкладке. Флаг `--no-open-browser` только строит файлы.
 
 ## Что Не Переносим Из pj19
 
@@ -286,13 +326,19 @@ results/walk_forward/{prompt_id}/walk_forward_report.xlsx
 - walk-forward окно исключает тестовый день;
 - `prompt_id` попадает в путь `pkl`;
 - `prompt_id` попадает в путь walk-forward результатов;
-- отчёт агрегирует строки по `ticker/model_dir/prompt_id`.
+- модельный HTML-отчёт пишется в папку `results/walk_forward/{prompt_id}/{TICKER}/{model_dir}/`;
+- `<title>` и `<h1>` модельного HTML содержат тикер, модель и `prompt_id`;
+- оркестратор отчётов собирает список модельных HTML и передаёт их в Chrome одним запуском;
+- сводный Excel агрегирует строки по `ticker/model_dir/prompt_id`.
 
 ## Критерии Приёмки
 
 - В проекте есть один корневой `settings.yaml` с активным `prompt_id` и `prompt_template`.
 - Sentiment-оценки пишутся в `{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl`.
 - Walk-forward результаты пишутся в `results/walk_forward/{prompt_id}/`.
+- Для каждой пары `ticker/model_dir/prompt_id` создаётся отдельный широкий `walk_forward_report.html`.
+- В названии вкладки и заголовке каждого HTML есть тикер, модель и `prompt_id`.
+- Оркестратор отчётов открывает модельные HTML в одном новом окне браузера, каждый файл в своей вкладке.
 - Диапазон sentiment равен `-3..3` и не зашит в коде константой `-10..10`.
 - В проекте нет копий одинаковых Python-скриптов в каждой модельной папке.
 - Массовый запуск поддерживает только `mix` и `rts`, но все включённые локальные модели.
