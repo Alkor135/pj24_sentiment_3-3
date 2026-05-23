@@ -4,10 +4,12 @@ import pickle
 import pandas as pd
 import pytest
 
+from sentiment_lab.config import ModelRunConfig, SentimentSettings
 from sentiment_lab.sentiment_analysis import (
     build_prompt,
     ensure_prompt_metadata_compatible,
     parse_sentiment_strict,
+    process_markdown_files,
     round_half_away_from_zero,
 )
 
@@ -56,3 +58,56 @@ def test_ensure_prompt_metadata_rejects_same_prompt_id_with_different_hash(tmp_p
 
     with pytest.raises(ValueError, match="prompt_hash"):
         ensure_prompt_metadata_compatible(pkl_path, prompt_id="baseline_3", prompt_hash_value="different")
+
+
+def test_process_markdown_files_writes_prompt_metadata_and_market_features(tmp_path: Path) -> None:
+    md_dir = tmp_path / "md"
+    md_dir.mkdir()
+    md_file = md_dir / "2025-09-01.md"
+    md_file.write_text("Нефть растёт", encoding="utf-8")
+    output_pkl = tmp_path / "results" / "mix" / "gemma3_12b" / "baseline_3" / "sentiment_scores.pkl"
+
+    config = ModelRunConfig(
+        ticker_lc="mix",
+        ticker="MIX",
+        model_dir="gemma3_12b",
+        ollama_model="gemma3:12b",
+        prompt_id="baseline_3",
+        quantity_test=1,
+        sentiment_pkl=output_pkl,
+        model_output_dir=output_pkl.parent,
+    )
+    sentiment = SentimentSettings(
+        scale_min=-3,
+        scale_max=3,
+        prompt_id="baseline_3",
+        prompt_template="Оцени {ticker}: {news_text}",
+        output_pkl_template="results/{ticker_lc}/{model_dir}/{prompt_id}/sentiment_scores.pkl",
+        use_cache=True,
+        keep_alive="5m",
+        ollama_timeout_seconds=180,
+        token_limit=32000,
+        save_every=10,
+        max_retry_passes=0,
+    )
+
+    def fake_run_ollama(*, model: str, prompt: str, keep_alive: str, timeout: int) -> str:
+        assert model == "gemma3:12b"
+        assert "Нефть растёт" in prompt
+        return "2"
+
+    df = process_markdown_files(
+        config=config,
+        sentiment_settings=sentiment,
+        markdown_dir=md_dir,
+        quote_db_path=None,
+        run_ollama_func=fake_run_ollama,
+    )
+
+    assert output_pkl.exists()
+    assert df.loc[0, "ticker"] == "MIX"
+    assert df.loc[0, "model_dir"] == "gemma3_12b"
+    assert df.loc[0, "prompt_id"] == "baseline_3"
+    assert df.loc[0, "sentiment"] == 2
+    assert df.loc[0, "body"] is None
+    assert df.loc[0, "next_body"] is None
